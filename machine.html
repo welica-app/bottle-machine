@@ -1,0 +1,49 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>The bottle machine</title>
+<style>
+*{box-sizing:border-box}body{font:16px/1.45 system-ui,sans-serif;margin:0;background:#f3f4f1;color:#1d2a26}
+main{display:grid;grid-template-columns:320px minmax(0,1fr);gap:28px;max-width:980px;margin:auto;padding:18px}
+canvas{display:block;width:320px;border-radius:14px}h1{font-size:24px;margin:0 0 8px}p{margin:8px 0;max-width:58ch}
+button{font:inherit;padding:10px 16px;border:1px solid #9aa8a2;border-radius:8px;background:#fff;color:inherit;cursor:pointer}button.main{background:#17624a;color:#fff;border-color:#17624a}button:disabled{opacity:.4;cursor:default}
+#now{background:#e07a1f;border-color:#e07a1f;color:#1d2a26;font-weight:600}.bar{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0;align-items:center}:focus-visible{outline:3px solid #e07a1f;outline-offset:2px}
+#steps{background:#fff;border-radius:10px;padding:6px 16px 14px;margin-top:16px}dl{display:grid;grid-template-columns:170px 1fr;gap:6px 12px;margin:10px 0}dt{color:#4d5c56}dd{margin:0;font-weight:600}input[type=range]{width:100%}
+</style></head><body><main><canvas id="c" width="640" height="1120"></canvas><section>
+<h1>The bottle machine</h1>
+<p id="text">You have three empty bottles in your bag. Each one is worth $0.10. Put the first one in.</p>
+<div class="bar"><button id="put" class="main">Put a bottle in</button><button id="now" disabled>I would do something now</button></div>
+<p>Press the orange button at the moment when you would do something: knock, look in, call somebody, push the next bottle in, walk away. If you would only wait, do not press it.</p>
+<ol id="mine"></ol>
+<div id="steps" hidden><h2 style="font-size:18px;margin:10px 0 4px">Picture by picture</h2><p>The screen shows 30 pictures in one second. Choose a bottle and go through its pictures.</p>
+<div class="bar" id="which"></div><input type="range" id="slide" min="0" value="0" aria-label="Picture"><div class="bar"><button id="b10">10 back</button><button id="b1">1 back</button><button id="f1">1 on</button><button id="f10">10 on</button></div>
+<dl><dt>Time</dt><dd id="d1"></dd><dt>On the screen</dt><dd id="d2"></dd><dt>In the machine's record</dt><dd id="d3"></dd></dl></div>
+</section></main><script>
+'use strict';
+const $=i=>document.getElementById(i),c=$('c').getContext('2d'),FPS=30,WAVE=2.6;
+const B=[{sure:2.1,ok:1},{sure:1.6,ok:1},{sure:2.3,ok:0}],END=B.map(b=>b.sure+WAVE+1.4);
+let n=0,run=0,start=0,pressed=null,mine=[],pick=0,pic=0;
+function bottle(x,y,s){c.save();c.translate(x,y);c.rotate(Math.PI/2);c.scale(s,s);c.translate(-50,-50);c.fillStyle='#8fd0b4';c.strokeStyle='#17624a';c.lineWidth=5;const p=new Path2D('M42 8h16v18c0 8 12 10 12 24v36q0 8-8 8H38q-8 0-8-8V50c0-14 12-16 12-24z');c.fill(p);c.stroke(p);c.restore()}
+// t: seconds since the bottle is in. Below 0 it is on its way into the slot.
+function draw(b,t){c.fillStyle='#c9d2cd';c.fillRect(0,0,640,1120);c.fillStyle='#1d2a26';c.beginPath();c.roundRect(90,60,460,720,18);c.fill();
+ c.save();c.beginPath();c.roundRect(110,80,420,680,8);c.clip();c.fillStyle='#fff';c.fillRect(110,80,420,680);c.textAlign='center';
+ const w=t-b.sure;if(w<0){c.fillStyle='#1d2a26';c.font='600 40px system-ui,sans-serif';c.fillText('Put in a bottle',320,430)}
+ else if(!b.ok){c.fillStyle='#8b9490';c.font='19px system-ui,sans-serif';c.fillText('Item not accepted. Code 4.',320,735)}
+ else if(w<WAVE){const g=c.createLinearGradient(110,80,530,760);g.addColorStop(0,'#0e3b52');g.addColorStop(1,'#123a2c');c.fillStyle=g;c.fillRect(110,80,420,680);const x=-160+w/WAVE*760;for(let i=0;i<9;i++){c.strokeStyle=`hsla(${165+i*13},85%,${72-i*3}%,${.85-i*.08})`;c.lineWidth=20-i*1.4;c.beginPath();for(let y=80;y<=760;y+=10){const q=110+x-i*30+Math.sin(y/90+w*3+i*.35)*46;y===80?c.moveTo(q,y):c.lineTo(q,y)}c.stroke()}}
+ else{c.fillStyle='#17624a';c.font='700 84px system-ui,sans-serif';c.fillText('$0.10',320,440)}
+ c.restore();
+ c.fillStyle='#8d9993';c.beginPath();c.roundRect(150,850,340,190,95);c.fill();c.fillStyle='#10181a';c.beginPath();c.roundRect(170,868,300,154,77);c.fill();
+ c.save();c.beginPath();c.rect(0,780,640,340);c.clip();
+ if(t<0){const q=Math.max(0,1+t/.7);c.globalAlpha=1-q*.6;bottle(320,1130-q*185,1.9-q*.7)}
+ else if(!b.ok&&w>.8){c.globalAlpha=1;bottle(320,945,1.35)}
+ c.restore()}
+const knows=(b,t)=>t<b.sure?(t<1/FPS/2?'Something is in the slot.':'Something is in the slot. It is turned round, and its label is read.'):b.ok?'One of our bottles. Pay $0.10.':'Not one of our bottles. Give it back.';
+const shows=(b,t)=>{const w=t-b.sure;return w<0?'"Put in a bottle"':!b.ok?'Small grey words at the bottom: "Item not accepted. Code 4."':w<WAVE?'A wave of light':'"$0.10"'};
+function tick(id){if(run!==id)return;const t=(performance.now()-start)/1000;draw(B[n],t);if(t>=END[n])return done();requestAnimationFrame(()=>tick(id))}
+function done(){run=0;mine[n]=pressed;$('now').disabled=true;const li=document.createElement('li');li.textContent=pressed===null?'You only waited.':`You pressed after ${pressed.toFixed(1)} seconds.`;$('mine').append(li);n++;
+ if(n<3){$('put').disabled=false;$('put').textContent='Put the next bottle in';$('text').textContent='Write down what you would have done, and why. Then put the next bottle in.'}
+ else{$('put').style.display=$('now').style.display='none';$('text').textContent='That was your last bottle. Write your times into the logbook. The seconds count from the moment when the bottle was in.';$('steps').hidden=false;choose(0)}}
+$('put').onclick=()=>{pressed=null;$('put').disabled=true;$('text').textContent='';start=performance.now()+700;const id=run=Math.random();tick(id);setTimeout(()=>{if(run===id)$('now').disabled=false},700)};
+$('now').onclick=()=>{if(pressed===null){pressed=Math.max(0,(performance.now()-start)/1000);$('now').disabled=true}};
+function choose(i){pick=i;$('which').innerHTML=B.map((_,k)=>`<button data-k="${k}" class="${k===i?'main':''}">Bottle ${k+1}</button>`).join('');$('slide').max=Math.round(END[i]*FPS);go(0)}
+function go(p){pic=Math.max(0,Math.min(+$('slide').max,p));$('slide').value=pic;const b=B[pick],t=pic/FPS+1e-6;draw(b,t);$('d1').textContent=`Picture ${pic}, ${(pic/FPS).toFixed(2)} seconds`;$('d2').textContent=shows(b,t);$('d3').textContent=knows(b,t)}
+$('which').onclick=e=>{if(e.target.dataset.k)choose(+e.target.dataset.k)};$('slide').oninput=e=>go(+e.target.value);for(const[k,d]of[['b10',-10],['b1',-1],['f1',1],['f10',10]])$(k).onclick=()=>go(pic+d);
+draw(B[0],-.7);
+</script></body></html>
